@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pokédex GO · Tablero de colecciones</title>
+<meta name="description" content="Lleva el control de tus Pokémon con suerte, shiny, 100% IVs y más en Pokémon GO. Gratis, sin cuenta: todo se guarda en tu navegador.">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Pokédex GO</h1>
+    <p class="sub">Escribe el número o el nombre y márcalo cuando ya lo tengas. Todo se guarda en este navegador.</p>
+  </div>
+  <a id="apoyo" class="btn acento" target="_blank" rel="noopener" hidden></a>
+</header>
+
+<nav class="colecciones" id="colecciones"></nav>
+
+<section id="empezar" class="caja" hidden>
+  <h2 id="e-titulo">Empieza tu colección</h2>
+  <p class="sub">Pega los números que te faltan, separados por comas. Puedes usar rangos con guion (ej. <code>46,47,211-213</code>). Los demás quedan como que ya los tienes.</p>
+  <textarea id="e-lista" rows="4" placeholder="46,47,72,73,211-213,…"></textarea>
+  <div class="acciones">
+    <button class="btn acento" id="e-pegar">Usar esta lista</button>
+    <button class="btn" id="e-todos-faltan">Empezar desde cero (me faltan todos)</button>
+    <button class="btn" id="e-cancelar" hidden>Cancelar</button>
+  </div>
+</section>
+
+<div id="tablero">
+  <div class="arriba">
+    <div class="caja global">
+      <div class="num" id="g-pct">–</div>
+      <div class="det" id="g-det"></div>
+      <div class="barra"><div id="g-barra"></div></div>
+    </div>
+    <div class="caja"><div class="regiones" id="regiones"></div></div>
+  </div>
+
+  <div class="medio">
+    <div class="caja">
+      <div class="buscar">
+        <input id="q" placeholder="Número o nombre (ej. 213 o Shuckle)" autocomplete="off" inputmode="search">
+        <button class="btn acento" id="ir">Buscar</button>
+      </div>
+      <div class="ficha" id="ficha"><span class="tenue">Aquí sale el Pokémon que busques o toques.</span></div>
+    </div>
+    <div class="caja">
+      <div class="fila"><h2>Lista para intercambiar</h2><small id="c-cuantos"></small></div>
+      <textarea id="lista-copiar" readonly></textarea>
+      <div class="fila abajo">
+        <small id="c-alcance">Todas las regiones</small>
+        <button class="btn acento" id="copiar">📋 Copiar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="caja">
+    <div class="fila">
+      <h2 id="t-grid">Me faltan</h2>
+      <div class="vista" id="vista">
+        <button data-v="faltan" class="activa">Me faltan</button>
+        <button data-v="tengo">Ya los tengo</button>
+        <button data-v="fuera">No cuentan</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="herramientas">
+    <button class="btn" id="h-pegar">Reemplazar con una lista</button>
+    <button class="btn" id="h-exportar">⬇️ Guardar respaldo</button>
+    <label class="btn">⬆️ Cargar respaldo<input type="file" id="h-importar" accept=".json,application/json" hidden></label>
+  </div>
+</div>
+
+<footer>
+  <p>Proyecto de fans, gratis y sin fines de lucro. No está afiliado con Nintendo, Game Freak, The Pokémon Company ni Niantic.
+  Pokémon y sus nombres son marcas de sus dueños. Sprites y nombres: <a href="https://pokeapi.co" target="_blank" rel="noopener">PokeAPI</a>.
+  Disponibilidad en GO revisada el <span id="actualizado"></span>.</p>
+</footer>
+
+<div id="aviso"><span id="aviso-txt"></span><button id="deshacer">Deshacer</button></div>
+
+<script src="config.js"></script>
+<script src="datos/pokemon.js"></script>
+<script src="datos/go.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
