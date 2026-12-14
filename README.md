@@ -22,3 +22,5 @@ Pokémon y los nombres de los Pokémon son marcas de sus respectivos dueños.
 Los nombres vienen de [PokeAPI](https://pokeapi.co) y los sprites se cargan de su repositorio público; no se incluyen en este proyecto.
 
 El código está bajo licencia MIT (ver `LICENSE`).
+
+
