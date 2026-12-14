@@ -24,3 +24,7 @@ Los nombres vienen de [PokeAPI](https://pokeapi.co) y los sprites se cargan de s
 El código está bajo licencia MIT (ver `LICENSE`).
 
 
+
+## Apoya al creador
+
+Es gratis y lo seguirá siendo. Si te sirve, puedes invitarme un café en [Ko-fi](https://ko-fi.com/profemike) ☕
