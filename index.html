@@ -11,70 +11,76 @@
 <header>
   <div>
     <h1>Pokédex GO</h1>
-    <p class="sub">Escribe el número o el nombre y márcalo cuando ya lo tengas. Todo se guarda en este navegador.</p>
+    <p class="sub">Toca un Pokémon para marcarlo como obtenido. Todo se guarda en este navegador.</p>
   </div>
   <a id="apoyo" class="btn acento" target="_blank" rel="noopener" hidden></a>
 </header>
 
 <nav class="colecciones" id="colecciones"></nav>
 
-<section id="empezar" class="caja" hidden>
-  <h2 id="e-titulo">Empieza tu colección</h2>
-  <p class="sub">Pega los números que te faltan, separados por comas. Puedes usar rangos con guion (ej. <code>46,47,211-213</code>). Los demás quedan como que ya los tienes.</p>
-  <textarea id="e-lista" rows="4" placeholder="46,47,72,73,211-213,…"></textarea>
-  <div class="acciones">
-    <button class="btn acento" id="e-pegar">Usar esta lista</button>
-    <button class="btn" id="e-todos-faltan">Empezar desde cero (me faltan todos)</button>
-    <button class="btn" id="e-cancelar" hidden>Cancelar</button>
+<div class="arriba">
+  <div class="caja global">
+    <div class="num" id="g-pct">–</div>
+    <div class="det" id="g-det"></div>
+    <div class="barra"><div id="g-barra"></div></div>
   </div>
-</section>
-
-<div id="tablero">
-  <div class="arriba">
-    <div class="caja global">
-      <div class="num" id="g-pct">–</div>
-      <div class="det" id="g-det"></div>
-      <div class="barra"><div id="g-barra"></div></div>
-    </div>
-    <div class="caja"><div class="regiones" id="regiones"></div></div>
-  </div>
-
-  <div class="medio">
-    <div class="caja">
+  <div class="caja">
+    <form class="marcar" id="marcar">
+      <label for="m-texto"><b>¿Cuáles te salieron?</b> Escribe nombres o números, separados por comas.</label>
       <div class="buscar">
-        <input id="q" placeholder="Número o nombre (ej. 213 o Shuckle)" autocomplete="off" inputmode="search">
-        <button class="btn acento" id="ir">Buscar</button>
+        <input id="m-texto" placeholder="Ej. 213, Shuckle, pikachu, 46-47" autocomplete="off">
+        <button class="btn ok" type="submit">✓ Marcar obtenidos</button>
       </div>
-      <div class="ficha" id="ficha"><span class="tenue">Aquí sale el Pokémon que busques o toques.</span></div>
+      <small id="m-resultado" class="tenue"></small>
+    </form>
+  </div>
+</div>
+
+<nav class="regiones" id="regiones"></nav>
+
+<div class="caja">
+  <div class="fila">
+    <input id="q" placeholder="🔎 Filtrar por nombre o número" autocomplete="off" inputmode="search">
+    <div class="vista" id="vista">
+      <button data-v="todos">Todos</button>
+      <button data-v="faltan" class="activa">Me faltan</button>
+      <button data-v="tengo">Obtenidos</button>
+      <button data-v="fuera">No cuentan</button>
     </div>
-    <div class="caja">
+    <label class="modo">Al tocar:
+      <select id="modo">
+        <option value="tengo">✓ obtenido / me falta</option>
+        <option value="fuera">🚫 quitar de la lista</option>
+      </select>
+    </label>
+  </div>
+  <h2 id="t-grid"></h2>
+  <div class="grid" id="grid"></div>
+</div>
+
+<details class="caja herramientas">
+  <summary>Más opciones: lista para intercambiar, pegar una lista, respaldo</summary>
+  <div class="medio">
+    <div>
       <div class="fila"><h2>Lista para intercambiar</h2><small id="c-cuantos"></small></div>
       <textarea id="lista-copiar" readonly></textarea>
-      <div class="fila abajo">
-        <small id="c-alcance">Todas las regiones</small>
-        <button class="btn acento" id="copiar">📋 Copiar</button>
+      <div class="fila abajo"><small id="c-alcance"></small><button class="btn acento" id="copiar">📋 Copiar</button></div>
+    </div>
+    <div>
+      <h2>Pegar la lista de los que te faltan</h2>
+      <p class="sub">Números separados por comas, con rangos (ej. <code>46,47,211-213</code>). Los demás quedan como obtenidos.</p>
+      <textarea id="e-lista" rows="3" placeholder="46,47,72,73,211-213,…"></textarea>
+      <div class="acciones">
+        <button class="btn" id="e-pegar">Usar esta lista</button>
+        <button class="btn" id="e-todos-faltan">Empezar de cero</button>
       </div>
     </div>
   </div>
-
-  <div class="caja">
-    <div class="fila">
-      <h2 id="t-grid">Me faltan</h2>
-      <div class="vista" id="vista">
-        <button data-v="faltan" class="activa">Me faltan</button>
-        <button data-v="tengo">Ya los tengo</button>
-        <button data-v="fuera">No cuentan</button>
-      </div>
-    </div>
-    <div class="grid" id="grid"></div>
-  </div>
-
-  <div class="herramientas">
-    <button class="btn" id="h-pegar">Reemplazar con una lista</button>
+  <div class="acciones">
     <button class="btn" id="h-exportar">⬇️ Guardar respaldo</button>
     <label class="btn">⬆️ Cargar respaldo<input type="file" id="h-importar" accept=".json,application/json" hidden></label>
   </div>
-</div>
+</details>
 
 <footer>
   <p>Proyecto de fans, gratis y sin fines de lucro. No está afiliado con Nintendo, Game Freak, The Pokémon Company ni Niantic.
@@ -87,6 +93,8 @@
 <script src="config.js"></script>
 <script src="datos/pokemon.js"></script>
 <script src="datos/go.js"></script>
+<!-- Opcional y privado (no se sube a git): window.LISTA_INICIAL = { suerte: "46,47,..." } -->
+<script src="mi_lista.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -5,8 +5,10 @@ const LLAVE = "pokedexgo.v1";
 const ULTIMO = POKEMON.length;
 const NOMBRE = Object.fromEntries(POKEMON.map(([n, es]) => [n, es]));
 const INGLES = Object.fromEntries(POKEMON.map(([n, , en]) => [n, en]));
+const TODOS = Array.from({ length: ULTIMO }, (_, i) => i + 1);
 const $ = id => document.getElementById(id);
 const norm = s => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ---------- Listas "46,47,211-213" <-> números ----------
 function desplegar(texto) {
@@ -28,6 +30,15 @@ function compactar(nums) {
   }
   return p.join(",");
 }
+// Un nombre (español o inglés) o número -> número de Pokédex. 0 si no lo encuentra.
+function numeroDe(texto) {
+  const q = texto.trim(); if (!q) return 0;
+  if (/^#?\d+$/.test(q)) { const n = +q.replace("#", ""); return n >= 1 && n <= ULTIMO ? n : 0; }
+  const b = norm(q); if (!b) return 0;
+  const hit = POKEMON.find(([, es, en]) => norm(es) === b || norm(en) === b)
+    || POKEMON.find(([, es, en]) => norm(es).startsWith(b) || norm(en).startsWith(b));
+  return hit ? hit[0] : 0;
+}
 
 // ---------- Datos guardados ----------
 let D = cargar();
@@ -46,122 +57,141 @@ function empezarColeccion(clave, faltan) {
   D.colecciones[clave] = { faltan: [...faltan].sort((a, b) => a - b), fuera: fueraInicial(def) };
   guardar();
 }
+// Una colección nueva empieza con la lista privada (mi_lista.js) si existe; si no, te faltan todos.
+function asegurar(clave) {
+  if (D.colecciones[clave]) return;
+  const inicial = window.LISTA_INICIAL && window.LISTA_INICIAL[clave];
+  empezarColeccion(clave, inicial ? desplegar(inicial) : TODOS);
+}
 
 // ---------- Estado de la vista ----------
-let col = localStorage.getItem(LLAVE + ".col") || "suerte", region = null, vista = "faltan", elegido = null, ultimo = null, tAviso = 0;
-let faltanSet = new Set();
+let col = localStorage.getItem(LLAVE + ".col") || "suerte";
+let region = localStorage.getItem(LLAVE + ".region") || null;
+let vista = localStorage.getItem(LLAVE + ".vista") || "faltan";
+let ultimo = null, tAviso = 0, faltanSet = new Set();
 const C = () => D.colecciones[col];
 const regionDe = n => REGIONES.find(([, a, b]) => n >= a && n <= b)[0];
 const estadoDe = n => C().fuera[n] ? "fuera" : faltanSet.has(n) ? "faltan" : "tengo";
 const imgError = "this.style.visibility='hidden'";
+const cuenta = lista => {
+  const c = lista.filter(n => estadoDe(n) !== "fuera"), f = c.filter(n => faltanSet.has(n)).length;
+  return { total: c.length, faltan: f, tengo: c.length - f, pct: c.length ? (c.length - f) / c.length * 100 : 100 };
+};
 
 function pintar() {
   localStorage.setItem(LLAVE + ".col", col);
-  const def = COLECCIONES.find(c => c.clave === col);
-  $("colecciones").innerHTML = COLECCIONES.map(c =>
-    `<button data-c="${c.clave}" class="${c.clave === col ? "activa" : ""}" ${c.pronto ? "disabled" : ""}>${c.nombre}${c.pronto ? " · pronto" : ""}</button>`).join("");
-  document.querySelectorAll("#colecciones button").forEach(b => b.onclick = () => { col = b.dataset.c; region = null; elegido = null; pintar(); });
-
-  if (!C()) {  // colección sin empezar
-    $("tablero").hidden = true; $("empezar").hidden = false; $("e-cancelar").hidden = true;
-    $("e-titulo").textContent = `Empieza tu colección: ${def.nombre}`;
-    return;
-  }
-  $("tablero").hidden = false; $("empezar").hidden = true;
+  localStorage.setItem(LLAVE + ".vista", vista);
+  region ? localStorage.setItem(LLAVE + ".region", region) : localStorage.removeItem(LLAVE + ".region");
+  asegurar(col);
   faltanSet = new Set(C().faltan);
 
-  const todos = Array.from({ length: ULTIMO }, (_, i) => i + 1);
-  const cuenta = lista => {
-    const c = lista.filter(n => estadoDe(n) !== "fuera"), f = c.filter(n => estadoDe(n) === "faltan").length;
-    return { total: c.length, faltan: f, tengo: c.length - f, pct: c.length ? (c.length - f) / c.length * 100 : 100 };
-  };
-  const g = cuenta(todos);
-  $("g-pct").textContent = g.pct.toFixed(1) + "%";
-  $("g-det").innerHTML = `${g.tengo} de ${g.total} · <b>faltan ${g.faltan}</b><br>${ULTIMO - g.total} no cuentan`;
-  $("g-barra").style.width = g.pct + "%";
-  $("regiones").innerHTML = REGIONES.map(([r, a, b]) => {
-    const x = cuenta(todos.slice(a - 1, b));
-    return `<div class="region ${region === r ? "activa" : ""} ${x.faltan === 0 ? "completa" : ""}" data-r="${r}">
-      <b>${r} <span>${x.pct.toFixed(0)}%</span></b><small>${x.faltan ? `faltan ${x.faltan}` : "¡completa!"} · ${x.tengo}/${x.total}</small>
-      <div class="barra"><div style="width:${x.pct}%"></div></div></div>`;
-  }).join("");
-  document.querySelectorAll(".region").forEach(d => d.onclick = () => { region = region === d.dataset.r ? null : d.dataset.r; pintar(); });
+  $("colecciones").innerHTML = COLECCIONES.map(c =>
+    `<button data-c="${c.clave}" class="${c.clave === col ? "activa" : ""}" ${c.pronto ? "disabled" : ""}>${c.nombre}${c.pronto ? " · pronto" : ""}</button>`).join("");
+  document.querySelectorAll("#colecciones button").forEach(b => b.onclick = () => { col = b.dataset.c; pintar(); });
 
-  const enRegion = region ? todos.filter(n => regionDe(n) === region) : todos;
+  const g = cuenta(TODOS);
+  $("g-pct").textContent = g.pct.toFixed(1) + "%";
+  $("g-det").innerHTML = `<b>${g.tengo}</b> obtenidos de ${g.total} · <b>faltan ${g.faltan}</b><br><span class="tenue">${ULTIMO - g.total} no cuentan</span>`;
+  $("g-barra").style.width = g.pct + "%";
+
+  $("regiones").innerHTML = `<button class="region ${region ? "" : "activa"}" data-r=""><b>Todas <span>${g.pct.toFixed(0)}%</span></b>
+      <small>${g.tengo}/${g.total}</small><div class="barra"><div style="width:${g.pct}%"></div></div></button>` +
+    REGIONES.map(([r, a, b]) => {
+      const x = cuenta(TODOS.slice(a - 1, b));
+      return `<button class="region ${region === r ? "activa" : ""} ${x.faltan === 0 ? "completa" : ""}" data-r="${r}">
+        <b>${r} <span>${x.pct.toFixed(0)}%</span></b><small>${x.faltan ? `faltan ${x.faltan}` : "¡completa! 🎉"} · ${x.tengo}/${x.total}</small>
+        <div class="barra"><div style="width:${x.pct}%"></div></div></button>`;
+    }).join("");
+  document.querySelectorAll(".region").forEach(d => d.onclick = () => { region = d.dataset.r || null; pintar(); });
+
+  const enRegion = region ? TODOS.filter(n => regionDe(n) === region) : TODOS;
   const faltan = enRegion.filter(n => estadoDe(n) === "faltan");
   $("lista-copiar").value = compactar(faltan);
   $("c-cuantos").textContent = `${faltan.length} Pokémon`;
-  $("c-alcance").textContent = region ? `Solo ${region} (toca la región otra vez para ver todas)` : "Todas las regiones";
-
-  const lista = enRegion.filter(n => estadoDe(n) === vista);
-  $("t-grid").textContent = { faltan: "Me faltan", tengo: "Ya los tengo", fuera: "No cuentan" }[vista] + (region ? ` · ${region}` : "") + ` (${lista.length})`;
+  $("c-alcance").textContent = region ? `Solo ${region}` : "Todas las regiones";
   document.querySelectorAll("#vista button").forEach(b => b.classList.toggle("activa", b.dataset.v === vista));
-  $("grid").innerHTML = lista.length ? lista.map(n =>
-    `<div class="poke ${vista} ${n === elegido ? "elegido" : ""}" data-n="${n}" title="${vista === "fuera" ? MOTIVOS[C().fuera[n]] : INGLES[n]}">
-      <img loading="lazy" src="${CONFIG.sprite(n)}" alt="" onerror="${imgError}"><div class="n">#${n}</div><div class="nm">${NOMBRE[n]}</div></div>`).join("")
-    : `<div class="vacio">${vista === "faltan" ? "¡No te falta ninguno aquí! 🎉" : "Nada por aquí."}</div>`;
-  document.querySelectorAll(".poke").forEach(d => d.onclick = () => { elegido = +d.dataset.n; pintar(); });
-  ficha();
+  pintarGrid(enRegion);
 }
 
-function ficha() {
-  if (!elegido) return;
-  const n = elegido, st = estadoDe(n), motivo = C().fuera[n] || "";
-  const txt = { faltan: "Te falta", tengo: "✓ Ya lo tienes", fuera: `No cuenta: ${MOTIVOS[motivo]}` }[st];
-  $("ficha").innerHTML = `<img src="${CONFIG.sprite(n)}" alt="" onerror="${imgError}">
-    <div><div class="nom">#${n} ${NOMBRE[n]}</div><div class="est">${regionDe(n)} · ${txt}</div>
-    <div class="acciones">
-      ${st === "faltan" ? `<button class="btn ok" id="f-tengo">✓ Ya lo tengo</button>` : ""}
-      ${st === "tengo" ? `<button class="btn mal" id="f-falta">Me falta</button>` : ""}
-      <select id="f-motivo" title="¿Cuenta en esta colección?">
-        <option value="">Cuenta normal</option>
-        ${Object.entries(MOTIVOS).map(([k, v]) => `<option value="${k}" ${k === motivo ? "selected" : ""}>${v}</option>`).join("")}
-      </select>
-    </div></div>`;
-  if ($("f-tengo")) $("f-tengo").onclick = () => marcar(n, true);
-  if ($("f-falta")) $("f-falta").onclick = () => marcar(n, false);
-  $("f-motivo").onchange = e => {
-    if (e.target.value) C().fuera[n] = e.target.value; else delete C().fuera[n];
+function pintarGrid(enRegion) {
+  enRegion = enRegion || (region ? TODOS.filter(n => regionDe(n) === region) : TODOS);
+  const q = $("q").value.trim(), qn = norm(q);
+  const coincide = n => !q || (/^#?\d+$/.test(q) ? String(n).startsWith(q.replace("#", "")) : norm(NOMBRE[n]).includes(qn) || norm(INGLES[n]).includes(qn));
+  const lista = enRegion.filter(n => (vista === "todos" ? estadoDe(n) !== "fuera" : estadoDe(n) === vista) && coincide(n));
+  const nombreVista = { todos: "Todos", faltan: "Me faltan", tengo: "Obtenidos", fuera: "No cuentan" }[vista];
+  $("t-grid").textContent = `${nombreVista}${region ? ` · ${region}` : ""}${q ? ` · “${q}”` : ""} (${lista.length})`;
+  $("grid").innerHTML = lista.length ? lista.map(n => {
+    const st = estadoDe(n);
+    const tip = st === "fuera" ? `No cuenta: ${MOTIVOS[C().fuera[n]] || ""}` : st === "tengo" ? "Obtenido · toca para regresarlo a Me faltan" : "Me falta · toca para marcarlo obtenido";
+    return `<button class="poke ${st}" data-n="${n}" title="${esc(`#${n} ${NOMBRE[n]} (${INGLES[n]}) · ${tip}`)}">
+      <img loading="lazy" src="${CONFIG.sprite(n)}" alt="" onerror="${imgError}"><div class="n">#${n}</div><div class="nm">${esc(NOMBRE[n])}</div></button>`;
+  }).join("")
+    : `<div class="vacio">${vista === "faltan" && !q ? "¡No te falta ninguno aquí! 🎉" : "Nada por aquí."}</div>`;
+  document.querySelectorAll(".poke").forEach(d => d.onclick = () => tocar(+d.dataset.n));
+}
+
+// ---------- Marcar ----------
+function tocar(n) {
+  const st = estadoDe(n);
+  if ($("modo").value === "fuera" || st === "fuera") {
+    const antes = C().fuera[n] || "";
+    if (st === "fuera") delete C().fuera[n]; else C().fuera[n] = "manual";
     guardar(); pintar();
-  };
+    avisar(`#${n} ${NOMBRE[n]}: ${st === "fuera" ? "vuelve a contar" : "ya no cuenta"}`, () => {
+      if (antes) C().fuera[n] = antes; else delete C().fuera[n];
+      guardar(); pintar();
+    });
+    return;
+  }
+  cambiar([n], st === "faltan");
 }
-
-function marcar(n, tengo, sinAviso) {
-  const s = new Set(C().faltan);
-  tengo ? s.delete(n) : s.add(n);
+// tengo = true: los quita de "Me faltan". Devuelve los que sí cambiaron.
+function cambiar(nums, tengo, sinAviso) {
+  const s = new Set(C().faltan), cambiaron = nums.filter(n => tengo ? s.has(n) : !s.has(n));
+  cambiaron.forEach(n => tengo ? s.delete(n) : s.add(n));
   C().faltan = [...s].sort((a, b) => a - b);
   guardar(); pintar();
-  if (sinAviso) return;
-  ultimo = { n, tengo, col };
-  $("aviso-txt").textContent = `#${n} ${NOMBRE[n]}: ${tengo ? "ya lo tienes ✓" : "te falta"}`;
+  if (!sinAviso && cambiaron.length) {
+    const txt = cambiaron.length === 1 ? `#${cambiaron[0]} ${NOMBRE[cambiaron[0]]}` : `${cambiaron.length} Pokémon`;
+    avisar(`${txt}: ${tengo ? "obtenido ✓" : "de vuelta en Me faltan"}`, () => cambiar(cambiaron, !tengo, true));
+  }
+  return cambiaron;
+}
+function avisar(texto, deshacer) {
+  ultimo = { deshacer, col };
+  $("aviso-txt").textContent = texto;
   $("aviso").style.display = "flex"; clearTimeout(tAviso);
-  tAviso = setTimeout(() => $("aviso").style.display = "none", 6000);
+  tAviso = setTimeout(() => $("aviso").style.display = "none", 7000);
 }
 $("deshacer").onclick = () => {
-  if (ultimo && ultimo.col === col) marcar(ultimo.n, !ultimo.tengo, true);
-  $("aviso").style.display = "none";
+  if (ultimo && ultimo.col === col) ultimo.deshacer();
+  ultimo = null; $("aviso").style.display = "none";
 };
 
-function buscar() {
-  const q = $("q").value.trim(); if (!q) return;
-  let n = /^#?\d+$/.test(q) ? +q.replace("#", "") : 0;
-  if (!n) {
-    const b = norm(q);
-    const hit = POKEMON.find(([, es, en]) => norm(es) === b || norm(en) === b)
-      || POKEMON.find(([, es, en]) => norm(es).startsWith(b) || norm(en).startsWith(b))
-      || POKEMON.find(([, es, en]) => norm(es).includes(b) || norm(en).includes(b));
-    n = hit ? hit[0] : 0;
+// "213, Shuckle, pikachu, 46-47" -> marca todos como obtenidos
+$("marcar").onsubmit = e => {
+  e.preventDefault();
+  const nums = new Set(), noEncontre = [], noCuentan = [];
+  for (const parte of $("m-texto").value.split(/[,;\n]+/)) {
+    const p = parte.trim(); if (!p) continue;
+    if (/^#?\d{1,4}\s*-\s*#?\d{1,4}$/.test(p)) { desplegar(p.replace(/\s|#/g, "")).forEach(n => nums.add(n)); continue; }
+    const n = numeroDe(p);
+    if (n) nums.add(n); else noEncontre.push(p);
   }
-  if (n < 1 || n > ULTIMO) { $("ficha").textContent = `No encontré “${q}”.`; return; }
-  elegido = n; pintar(); $("q").select();
-}
-$("ir").onclick = buscar;
-$("q").onkeydown = e => {
-  if (e.key !== "Enter") return;
-  // Enter otra vez sobre el mismo número que te falta: lo marca como que ya lo tienes
-  if (elegido && String(elegido) === $("q").value.trim() && estadoDe(elegido) === "faltan") return marcar(elegido, true);
-  buscar();
+  const lista = [...nums].filter(n => { if (C().fuera[n]) { noCuentan.push(NOMBRE[n]); return false; } return true; });
+  const yaEstaban = lista.filter(n => !faltanSet.has(n)).map(n => NOMBRE[n]);
+  const nuevos = cambiar(lista, true);
+  const partes = [];
+  if (nuevos.length) partes.push(`✓ Marcados: ${nuevos.map(n => NOMBRE[n]).join(", ")}`);
+  if (yaEstaban.length) partes.push(`ya los tenías: ${yaEstaban.join(", ")}`);
+  if (noCuentan.length) partes.push(`no cuentan en esta colección: ${noCuentan.join(", ")}`);
+  if (noEncontre.length) partes.push(`no encontré: ${noEncontre.join(", ")}`);
+  $("m-resultado").textContent = partes.join(" · ") || "Escribe al menos un nombre o número.";
+  $("m-resultado").className = noEncontre.length ? "mal" : "tenue";
+  if (!noEncontre.length) $("m-texto").value = "";
 };
+
+$("q").oninput = () => pintarGrid();
 document.querySelectorAll("#vista button").forEach(b => b.onclick = () => { vista = b.dataset.v; pintar(); });
 $("copiar").onclick = async () => {
   const t = $("lista-copiar").value;
@@ -169,24 +199,19 @@ $("copiar").onclick = async () => {
   $("copiar").textContent = "✓ Copiado"; setTimeout(() => $("copiar").textContent = "📋 Copiar", 1500);
 };
 
-// ---------- Empezar / reemplazar con una lista ----------
+// ---------- Pegar una lista completa ----------
 $("e-pegar").onclick = () => {
   const nums = desplegar($("e-lista").value);
   if (!nums.size) return alert("No encontré números en la lista.");
-  const previo = C() && C().fuera;
+  if (!confirm("Esto reemplaza tus marcas de esta colección con la lista pegada. ¿Seguro?")) return;
+  const previo = C().fuera;
   empezarColeccion(col, nums);
-  if (previo) { C().fuera = previo; guardar(); }  // al reemplazar, se conservan tus ajustes de "no cuentan"
+  C().fuera = previo; guardar();  // se conservan tus ajustes de "no cuentan"
   $("e-lista").value = ""; pintar();
 };
 $("e-todos-faltan").onclick = () => {
-  if (C() && !confirm("Se borran tus marcas de esta colección. ¿Seguro?")) return;
-  empezarColeccion(col, Array.from({ length: ULTIMO }, (_, i) => i + 1)); pintar();
-};
-$("e-cancelar").onclick = () => pintar();
-$("h-pegar").onclick = () => {
-  $("tablero").hidden = true; $("empezar").hidden = false; $("e-cancelar").hidden = false;
-  $("e-titulo").textContent = `Reemplazar la lista de ${COLECCIONES.find(c => c.clave === col).nombre}`;
-  $("e-lista").value = C().faltan.length ? compactar(C().faltan) : "";
+  if (!confirm("Se borran tus marcas de esta colección y te faltan todos otra vez. ¿Seguro?")) return;
+  empezarColeccion(col, TODOS); pintar();
 };
 
 // ---------- Respaldo ----------
@@ -209,6 +234,8 @@ $("h-importar").onchange = async e => {
 
 // ---------- Inicio ----------
 if (!COLECCIONES.some(c => c.clave === col && !c.pronto)) col = "suerte";
+if (region && !REGIONES.some(([r]) => r === region)) region = null;
+if (!["todos", "faltan", "tengo", "fuera"].includes(vista)) vista = "faltan";
 if (CONFIG.apoyo) { $("apoyo").href = CONFIG.apoyo; $("apoyo").textContent = CONFIG.apoyoTexto; $("apoyo").hidden = false; }
 $("actualizado").textContent = GO.actualizado;
 pintar();

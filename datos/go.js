@@ -26,4 +26,4 @@ window.COLECCIONES = [
   { clave: "gigamax", nombre: "Gigamax", pronto: true },
 ];
 
-window.MOTIVOS = { noSalen: "Aún no sale en Pokémon GO", noIntercambiables: "No se puede intercambiar", revisar: "Revisar" };
+window.MOTIVOS = { noSalen: "Aún no sale en Pokémon GO", noIntercambiables: "No se puede intercambiar", revisar: "Revisar", manual: "Lo quitaste de la lista" };
