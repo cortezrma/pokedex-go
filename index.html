@@ -28,7 +28,10 @@
     <form class="marcar" id="marcar">
       <label for="m-texto"><b>¿Cuáles te salieron?</b> Escribe nombres o números, separados por comas.</label>
       <div class="buscar">
-        <input id="m-texto" placeholder="Ej. 213, Shuckle, pikachu, 46-47" autocomplete="off">
+        <div class="predictivo">
+          <input id="m-texto" placeholder="Ej. 213, Shuckle, pikachu, 46-47" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="m-sugerencias">
+          <ul id="m-sugerencias" class="sugerencias" role="listbox" hidden></ul>
+        </div>
         <button class="btn ok" type="submit">✓ Marcar obtenidos</button>
       </div>
       <small id="m-resultado" class="tenue"></small>

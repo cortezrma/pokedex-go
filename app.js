@@ -191,6 +191,65 @@ $("marcar").onsubmit = e => {
   if (!noEncontre.length) $("m-texto").value = "";
 };
 
+// ---------- Predictivo: lista desplegable mientras escribes ----------
+// Sugiere para lo que va después de la última coma; al elegir, lo completa y deja lista la siguiente.
+let sug = [], sugSel = -1;
+function sugerencias() {
+  const v = $("m-texto").value, parte = v.slice(v.lastIndexOf(",") + 1).trim();
+  if (!parte || /^#?\d{1,4}\s*-/.test(parte)) return cerrarSug();
+  let lista;
+  if (/^#?\d+$/.test(parte)) {
+    const d = parte.replace("#", "");
+    lista = TODOS.filter(n => String(n).startsWith(d)).sort((a, b) => (String(a) !== d) - (String(b) !== d) || a - b);
+  } else {
+    const b = norm(parte); if (!b) return cerrarSug();
+    const empieza = [], contiene = [];
+    for (const [n, es, en] of POKEMON) {
+      if (norm(es).startsWith(b) || norm(en).startsWith(b)) empieza.push(n);
+      else if (norm(es).includes(b) || norm(en).includes(b)) contiene.push(n);
+    }
+    lista = empieza.concat(contiene);
+  }
+  sug = lista.slice(0, 8); sugSel = sug.length ? 0 : -1;
+  if (!sug.length) return cerrarSug();
+  const etiqueta = { faltan: "te falta", tengo: "✓ ya lo tienes", fuera: "no cuenta" };
+  $("m-sugerencias").innerHTML = sug.map((n, i) => {
+    const st = estadoDe(n);
+    return `<li role="option" id="sug-${i}" data-i="${i}" class="${st} ${i === sugSel ? "sel" : ""}" aria-selected="${i === sugSel}">
+      <img src="${CONFIG.sprite(n)}" alt="" onerror="${imgError}"><span class="n">#${n}</span>
+      <span class="nm">${esc(NOMBRE[n])}${INGLES[n] !== NOMBRE[n] ? ` <small>${esc(INGLES[n])}</small>` : ""}</span>
+      <span class="st">${etiqueta[st]}</span></li>`;
+  }).join("");
+  $("m-sugerencias").hidden = false;
+  $("m-texto").setAttribute("aria-expanded", "true");
+  $("m-texto").setAttribute("aria-activedescendant", "sug-" + sugSel);
+  document.querySelectorAll("#m-sugerencias li").forEach(li => li.onmousedown = e => { e.preventDefault(); elegirSug(+li.dataset.i); });
+}
+function cerrarSug() {
+  sug = []; sugSel = -1; $("m-sugerencias").hidden = true;
+  $("m-texto").setAttribute("aria-expanded", "false"); $("m-texto").removeAttribute("aria-activedescendant");
+}
+function moverSug(d) {
+  if (!sug.length) return;
+  sugSel = (sugSel + d + sug.length) % sug.length;
+  document.querySelectorAll("#m-sugerencias li").forEach((li, i) => { li.classList.toggle("sel", i === sugSel); li.setAttribute("aria-selected", i === sugSel); });
+  $("m-texto").setAttribute("aria-activedescendant", "sug-" + sugSel);
+}
+function elegirSug(i) {
+  const v = $("m-texto").value, corte = v.lastIndexOf(",") + 1;
+  $("m-texto").value = (corte ? v.slice(0, corte) + " " : "") + NOMBRE[sug[i]] + ", ";
+  cerrarSug(); $("m-texto").focus();
+}
+$("m-texto").oninput = sugerencias;
+$("m-texto").onblur = () => setTimeout(cerrarSug, 120);
+$("m-texto").onkeydown = e => {
+  if ($("m-sugerencias").hidden) return;
+  if (e.key === "ArrowDown") { e.preventDefault(); moverSug(1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); moverSug(-1); }
+  else if ((e.key === "Enter" || e.key === "Tab") && sugSel >= 0) { e.preventDefault(); elegirSug(sugSel); }
+  else if (e.key === "Escape") cerrarSug();
+};
+
 $("q").oninput = () => pintarGrid();
 document.querySelectorAll("#vista button").forEach(b => b.onclick = () => { vista = b.dataset.v; pintar(); });
 $("copiar").onclick = async () => {
