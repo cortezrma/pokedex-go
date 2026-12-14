@@ -9,7 +9,9 @@ Tablero gratis para llevar el control de tus colecciones de **Pokémon GO**: con
 
 ## Usarlo
 
-Abre `index.html` en el navegador, o súbelo a cualquier hosting de páginas estáticas (GitHub Pages, Cloudflare Pages, Netlify).
+**Como módulo de la [Pokédex del Profe Mike](https://github.com/cortezrma/pokedex_profeMike):** descarga el ZIP, extráelo y haz doble clic en `instalar.bat`. Luego vuelve a cargar la Pokédex (F5).
+
+**Solo:** abre `index.html` en el navegador, o súbelo a cualquier hosting de páginas estáticas (GitHub Pages, Cloudflare Pages, Netlify).
 
 ## Actualizar la disponibilidad
 
